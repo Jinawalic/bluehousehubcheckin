@@ -51,6 +51,16 @@ export default function ProgramAccessPage() {
     }
   }
 
+  const copyProgramDashboardLink = async () => {
+    const url = `${window.location.origin}/admin/program-dashboard`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success('Program dashboard sign-in link copied.')
+    } catch {
+      toast.error('Unable to copy the link. Open the dashboard and copy its address.')
+    }
+  }
+
   if (!authorized) return <main className="min-h-screen bg-slate-50" />
 
   return (
@@ -67,6 +77,14 @@ export default function ProgramAccessPage() {
               <h1 className="mt-1 text-2xl font-black text-slate-950">Program dashboard access</h1>
               <p className="mt-2 text-sm leading-6 text-slate-600">Create an account that can monitor the one-year cohort but cannot access the main admin dashboard.</p>
             </div>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-indigo-950">Program admin sign-in link</p>
+              <p className="mt-1 break-all text-xs text-indigo-800">{typeof window === 'undefined' ? '/admin/program-dashboard' : `${window.location.origin}/admin/program-dashboard`}</p>
+              <p className="mt-1 text-[11px] text-indigo-700">Admins still need their own credentials; the link does not grant access by itself.</p>
+            </div>
+            <button type="button" onClick={copyProgramDashboardLink} className="shrink-0 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-800">Copy link</button>
           </div>
           <form onSubmit={createAdmin} className="mt-7 space-y-4">
             <label className="block text-sm font-semibold text-slate-700">Administrator name

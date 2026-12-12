@@ -79,6 +79,7 @@ export async function POST(request: Request) {
     const body = await request.json()
     const rawIdentifier = typeof body.identifier === 'string' ? body.identifier.trim() : ''
     const rawName = typeof body.name === 'string' ? body.name.trim() : ''
+    const participantId = typeof body.participantId === 'string' ? body.participantId.trim() : ''
     const role = body.role
     const latitude = typeof body.latitude === 'number' ? body.latitude : null
     const longitude = typeof body.longitude === 'number' ? body.longitude : null
@@ -93,7 +94,11 @@ export async function POST(request: Request) {
 
     const [participant, setting] = await Promise.all([
       role === 'student'
-        ? prisma.participant.findFirst({
+        ? participantId
+          ? prisma.participant.findFirst({
+              where: { id: participantId, role: 'student' },
+            })
+          : prisma.participant.findFirst({
             where: {
               role: 'student',
               OR: [
@@ -101,7 +106,7 @@ export async function POST(request: Request) {
                 { identifier: { equals: cleanSearchTerm, mode: 'insensitive' } },
               ],
             },
-          })
+            })
         : prisma.participant.findFirst({
             where: {
               role: 'mentor',
