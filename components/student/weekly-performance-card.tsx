@@ -321,10 +321,12 @@ export function WeeklyPerformanceCard({
   participantId,
   shareToken,
   refreshKey = 0,
+  previewMode = false,
 }: {
   participantId?: string
   shareToken?: string
   refreshKey?: number
+  previewMode?: boolean
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [report, setReport] = useState<WeeklyReport | null>(null)
@@ -412,7 +414,7 @@ export function WeeklyPerformanceCard({
     <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
       <div className="flex items-center gap-2">
         <Trophy className="h-4 w-4 text-blue-700" />
-        <h3 className="text-base font-bold text-blue-950">Your weekly performance card</h3>
+        <h3 className="text-base font-bold text-blue-950">{previewMode ? 'Friday performance card preview' : 'Your weekly performance card'}</h3>
       </div>
       {error ? (
         <p className="text-xs text-rose-600">{error}</p>
@@ -421,7 +423,7 @@ export function WeeklyPerformanceCard({
       ) : (
         <>
           <canvas ref={canvasRef} className="w-full h-auto rounded-xl border border-blue-200 shadow-sm" />
-          <div className="flex flex-col gap-2 sm:flex-row">
+          {!previewMode && <div className="flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
               onClick={shareWhatsApp}
@@ -448,7 +450,7 @@ export function WeeklyPerformanceCard({
                 Copy public link
               </button>
             )}
-          </div>
+          </div>}
         </>
       )}
     </div>

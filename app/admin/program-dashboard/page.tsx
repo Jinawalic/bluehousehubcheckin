@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { BookOpenCheck, Clock3, LogOut, RefreshCw, ShieldCheck, Users } from 'lucide-react'
+import { BookOpenCheck, Clock3, Eye, LogOut, RefreshCw, ShieldCheck, Users } from 'lucide-react'
 import { toast } from 'sonner'
-import { HubAnalytics3D } from '@/components/admin/hub-analytics-3d'
+import { AnalyticsView } from '@/components/admin/analytics-view'
+import { DEFAULT_HUB_SETTINGS } from '@/components/admin/types'
+import { FridayCardPreview } from '@/components/admin/friday-card-preview'
 
 type ProgramStudent = {
   id: string
@@ -44,6 +46,7 @@ export default function ProgramDashboardPage() {
   const [students, setStudents] = useState<ProgramStudent[]>([])
   const [records, setRecords] = useState<ProgramRecord[]>([])
   const [selectedId, setSelectedId] = useState('all')
+  const [previewStudent, setPreviewStudent] = useState<ProgramStudent | null>(null)
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async (silent = false) => {
@@ -144,7 +147,13 @@ export default function ProgramDashboardPage() {
           })}
         </section>
 
-        <HubAnalytics3D students={students} records={records} />
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="mb-4">
+            <h2 className="font-black">Program attendance analytics</h2>
+            <p className="mt-1 text-xs text-slate-500">Standard hourly arrivals and track turnout for the one-year cohort.</p>
+          </div>
+          <AnalyticsView records={records} students={students} setting={DEFAULT_HUB_SETTINGS} />
+        </section>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -166,10 +175,17 @@ export default function ProgramDashboardPage() {
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
             <div><h2 className="font-black">Individual hub activity</h2><p className="mt-1 text-xs text-slate-500">Review an individual student&apos;s attendance and task history.</p></div>
-            <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold">
-              <option value="all">Choose a student</option>
-              {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold">
+                <option value="all">Choose a student</option>
+                {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+              </select>
+              {selectedStudent && (
+                <button type="button" onClick={() => setPreviewStudent(selectedStudent)} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 transition hover:bg-cyan-100">
+                  <Eye className="h-4 w-4" /> Preview Friday card
+                </button>
+              )}
+            </div>
           </div>
           {selectedStudent && (
             <div className="overflow-x-auto">
@@ -182,6 +198,13 @@ export default function ProgramDashboardPage() {
           )}
         </section>
       </div>
+      {previewStudent && (
+        <FridayCardPreview
+          participantId={previewStudent.id}
+          studentName={previewStudent.name}
+          onClose={() => setPreviewStudent(null)}
+        />
+      )}
     </main>
   )
 }

@@ -13,7 +13,6 @@ import { AnalyticsView } from '@/components/admin/analytics-view'
 import { SettingsView } from '@/components/admin/settings-view'
 import { ManualCheckinModal } from '@/components/admin/manual-checkin-modal'
 import { AddStudentModal } from '@/components/admin/add-student-modal'
-import { HubAnalytics3D } from '@/components/admin/hub-analytics-3d'
 import Link from 'next/link'
 import { ShieldCheck } from 'lucide-react'
 import { AdminTab, AdminUser, AttendanceRecord, AbsenceRequest, Student, Role, AttendanceStatus, HubSettingData, DEFAULT_HUB_SETTINGS } from '@/components/admin/types'
@@ -170,11 +169,11 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
       </div>
-      {activeTab === 'overview' && <div className="space-y-6"><StatsOverview stats={stats} onNavigateTab={setActiveTab} /><HubAnalytics3D records={records} students={students} /><AttendanceTable records={filteredRecords} searchQuery={searchQuery} setSearchQuery={setSearchQuery} roleFilter={roleFilter} setRoleFilter={setRoleFilter} statusFilter={statusFilter} setStatusFilter={setStatusFilter} onDeleteRecord={deleteRecord} /><AnalyticsView records={records} students={students} setting={hubSetting} /></div>}
+      {activeTab === 'overview' && <div className="space-y-6"><StatsOverview stats={stats} onNavigateTab={setActiveTab} /><AttendanceTable records={filteredRecords} searchQuery={searchQuery} setSearchQuery={setSearchQuery} roleFilter={roleFilter} setRoleFilter={setRoleFilter} statusFilter={statusFilter} setStatusFilter={setStatusFilter} onDeleteRecord={deleteRecord} /><AnalyticsView records={records} students={students} setting={hubSetting} /></div>}
       {activeTab === 'attendance' && <AttendanceTable records={filteredRecords} searchQuery={searchQuery} setSearchQuery={setSearchQuery} roleFilter={roleFilter} setRoleFilter={setRoleFilter} statusFilter={statusFilter} setStatusFilter={setStatusFilter} onDeleteRecord={deleteRecord} />}
       {activeTab === 'students' && <StudentsView students={students} records={records} onOpenAddModal={() => setAddStudentOpen(true)} onDeleteStudent={deleteStudent} />}
       {activeTab === 'absences' && <AbsenceReports absences={absences} onAbsenceAction={absenceAction} />}
-      {activeTab === 'analytics' && <div className="space-y-6"><HubAnalytics3D records={records} students={students} /><AnalyticsView records={records} students={students} setting={hubSetting} /></div>}
+      {activeTab === 'analytics' && <AnalyticsView records={records} students={students} setting={hubSetting} />}
       {activeTab === 'settings' && <SettingsView setting={hubSetting} onSave={saveSettings} />}
     </main></div>
     <ManualCheckinModal isOpen={manualOpen} onClose={() => setManualOpen(false)} onAddRecord={addRecord} students={students} />
