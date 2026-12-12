@@ -204,6 +204,7 @@ export function CheckInForm() {
   const [isCheckedIn, setIsCheckedIn] = useState(false)
   const [checkedInStudent, setCheckedInStudent] = useState({
     attendanceId: '',
+    actionToken: '',
     name: 'Student',
     track: 'Web Development',
     checkInTime: '',
@@ -278,6 +279,7 @@ export function CheckInForm() {
       // Students navigate to optional task submission screen
       setCheckedInStudent({
         attendanceId: result.id || '',
+        actionToken: result.actionToken || '',
         name: result.name,
         track: result.track || 'Hub Student',
         checkInTime: result.checkInTime || '',
@@ -342,6 +344,7 @@ export function CheckInForm() {
     return (
       <StudentCheckInSuccess
         attendanceId={checkedInStudent.attendanceId}
+        actionToken={checkedInStudent.actionToken}
         studentName={checkedInStudent.name}
         studentTrack={checkedInStudent.track}
         checkInTime={checkedInStudent.checkInTime}
@@ -449,16 +452,21 @@ export function CheckInForm() {
           </div>
 
           {/* Role Switcher Tabs */}
-          <div className="flex items-center justify-between gap-2 mb-4 sm:mb-5">
+          <div className="mb-4 sm:mb-5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs sm:text-sm text-slate-600 font-medium">New student? Register here</p>
-            <button
-              type="button"
-              onClick={() => setIsRegistrationModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              Register student
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setIsRegistrationModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                Register student
+              </button>
+              <Link href="/program/register" className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-cyan-800 hover:bg-cyan-100 transition-colors">
+                One-year program
+              </Link>
+            </div>
           </div>
 
           <div

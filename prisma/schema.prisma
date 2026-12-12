@@ -8,21 +8,23 @@ datasource db {
 }
 
 model Participant {
-  id          String           @id @default(cuid())
-  name        String
-  role        String // 'student' | 'mentor'
-  identifier  String           @unique // e.g. '24/001', 'BHS/24/001', 'PL/24A/1234'
-  track       String // e.g. 'Full-Stack Web Development', 'Data Science & AI'
-  school      String?
-  studentType String?
-  months      Int?
-  email       String?
-  phone       String?
-  status      String           @default("active") // 'active' | 'inactive'
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  attendances Attendance[]
-  absences    AbsenceRequest[]
+  id                String           @id @default(cuid())
+  name              String
+  role              String // 'student' | 'mentor'
+  identifier        String           @unique // e.g. '24/001', 'BHS/24/001', 'PL/24A/1234'
+  track             String // e.g. 'Full-Stack Web Development', 'Data Science & AI'
+  school            String?
+  studentType       String?
+  months            Int?
+  isProgramStudent  Boolean          @default(false)
+  programShareToken String?          @unique
+  email             String?
+  phone             String?
+  status            String           @default("active") // 'active' | 'inactive'
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  attendances       Attendance[]
+  absences          AbsenceRequest[]
 
   @@index([identifier])
   @@index([role])

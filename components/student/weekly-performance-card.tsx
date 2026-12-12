@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Share2, Download, Trophy } from 'lucide-react'
+import { Share2, Download, Trophy, Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface WeeklyReport {
@@ -15,6 +15,8 @@ interface WeeklyReport {
   onTimeDays: number
   tasksSubmitted: number
   weekDays: number
+  programStudent?: boolean
+  shareToken?: string | null
   schedule?: string
   attendanceScore: number
   punctualityScore: number
@@ -253,11 +255,16 @@ function drawCard(canvas: HTMLCanvasElement, r: WeeklyReport, logo: HTMLImageEle
   ctx.fillText('out of 100%', 790, tileY + 252)
 
   // Breakdown bars
-  const rows = [
-    { label: 'Attendance', detail: `${r.daysPresent}/${r.weekDays} days`, score: r.attendanceScore, max: r.weights.attendance },
-    { label: 'Punctuality', detail: `${r.onTimeDays}/${r.weekDays} on time`, score: r.punctualityScore, max: r.weights.punctuality },
-    { label: 'Tasks', detail: `${r.tasksSubmitted}/${r.weekDays} submitted`, score: r.taskScore, max: r.weights.tasks },
-  ]
+  const rows = r.programStudent
+    ? [
+        { label: 'Check-in punctuality', detail: `${r.onTimeDays}/${r.weekDays} on time`, score: r.punctualityScore, max: 100 },
+        { label: 'Task submissions', detail: `${r.tasksSubmitted}/${r.weekDays} submitted`, score: r.taskScore, max: 100 },
+      ]
+    : [
+        { label: 'Attendance', detail: `${r.daysPresent}/${r.weekDays} days`, score: r.attendanceScore, max: r.weights.attendance },
+        { label: 'Punctuality', detail: `${r.onTimeDays}/${r.weekDays} on time`, score: r.punctualityScore, max: r.weights.punctuality },
+        { label: 'Tasks', detail: `${r.tasksSubmitted}/${r.weekDays} submitted`, score: r.taskScore, max: r.weights.tasks },
+      ]
   rows.forEach((row, i) => {
     const y = 1170 + i * 120
     ctx.fillStyle = 'rgba(255,255,255,0.1)'
@@ -303,10 +310,22 @@ function drawCard(canvas: HTMLCanvasElement, r: WeeklyReport, logo: HTMLImageEle
   ctx.textAlign = 'center'
   ctx.fillStyle = LIGHT
   ctx.font = '600 26px Arial, sans-serif'
-  ctx.fillText('Ranked on attendance, punctuality & task submissions', W / 2, 1568)
+  ctx.fillText(
+    r.programStudent ? 'Your Bluehouse Hub one-year program weekly snapshot' : 'Ranked on attendance, punctuality & task submissions',
+    W / 2,
+    1568,
+  )
 }
 
-export function WeeklyPerformanceCard({ participantId, refreshKey = 0 }: { participantId: string; refreshKey?: number }) {
+export function WeeklyPerformanceCard({
+  participantId,
+  shareToken,
+  refreshKey = 0,
+}: {
+  participantId?: string
+  shareToken?: string
+  refreshKey?: number
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [report, setReport] = useState<WeeklyReport | null>(null)
   const [error, setError] = useState('')
@@ -319,9 +338,12 @@ export function WeeklyPerformanceCard({ participantId, refreshKey = 0 }: { parti
   }, [])
 
   useEffect(() => {
-    if (!participantId) return
+    if (!participantId && !shareToken) return
     let cancelled = false
-    fetch(`/api/weekly-report?participantId=${encodeURIComponent(participantId)}`, { cache: 'no-store' })
+    const query = shareToken
+      ? `shareToken=${encodeURIComponent(shareToken)}`
+      : `participantId=${encodeURIComponent(participantId!)}`
+    fetch(`/api/weekly-report?${query}`, { cache: 'no-store' })
       .then(async (res) => {
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? 'Unable to load weekly report.')
@@ -331,7 +353,7 @@ export function WeeklyPerformanceCard({ participantId, refreshKey = 0 }: { parti
     return () => {
       cancelled = true
     }
-  }, [participantId, refreshKey])
+  }, [participantId, shareToken, refreshKey])
 
   useEffect(() => {
     if (report && canvasRef.current) drawCard(canvasRef.current, report, logo)
@@ -354,7 +376,10 @@ export function WeeklyPerformanceCard({ participantId, refreshKey = 0 }: { parti
 
   const shareWhatsApp = async () => {
     if (!report) return
-    const text = `My Bluehouse Hub weekly performance: ${ordinal(report.position)} of ${report.totalStudents} with ${report.total}% 💙`
+    const publicLink = report.programStudent && report.shareToken
+      ? `${window.location.origin}/program/card/${report.shareToken}`
+      : ''
+    const text = `My Bluehouse Hub weekly performance: ${ordinal(report.position)} of ${report.totalStudents} with ${report.total}% 💙${publicLink ? ` ${publicLink}` : ''}`
     const blob = await toBlob()
     if (blob) {
       const file = new File([blob], 'bluehouse-weekly-performance.png', { type: 'image/png' })
@@ -370,6 +395,17 @@ export function WeeklyPerformanceCard({ participantId, refreshKey = 0 }: { parti
     await download()
     toast.info('Card saved. Attach it in the WhatsApp chat that just opened.')
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  const copyPublicLink = async () => {
+    if (!report?.shareToken) return
+    const link = `${window.location.origin}/program/card/${report.shareToken}`
+    try {
+      await navigator.clipboard.writeText(link)
+      toast.success('Public card link copied.')
+    } catch {
+      toast.error('Unable to copy the card link. Please copy it from the address bar.')
+    }
   }
 
   return (
@@ -402,6 +438,16 @@ export function WeeklyPerformanceCard({ participantId, refreshKey = 0 }: { parti
               <Download className="h-4 w-4" />
               Save
             </button>
+            {report.programStudent && report.shareToken && (
+              <button
+                type="button"
+                onClick={copyPublicLink}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-semibold text-cyan-900 transition hover:bg-cyan-100 cursor-pointer"
+              >
+                <Link2 className="h-4 w-4" />
+                Copy public link
+              </button>
+            )}
           </div>
         </>
       )}

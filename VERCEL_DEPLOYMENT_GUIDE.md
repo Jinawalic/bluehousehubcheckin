@@ -39,6 +39,12 @@ npx prisma db push
 npx prisma db seed
 ```
 
+The one-year program adds `isProgramStudent` and a private share-token field to participants. Push the updated schema before enabling program registration or deploying this feature; existing participants default to the standard portal.
+
+After deployment, the super administrator can open **Program dashboard access** from the main dashboard and create a separate Program Administrator account. Program students register at `/program/register`; the new administrator signs in at `/admin/login` and is routed only to `/admin/program-dashboard`. Keep `AUTH_SECRET` configured because it also protects student attendance actions.
+
+The program Friday score equally weights punctual check-in, daily task submission, and checkout by 16:00 Lagos time across the student's scheduled days. The share card shows punctuality and task submission only; the checkout factor is deliberately omitted from the card. Daily task entries remain in attendance history for individual analytics.
+
 ---
 
 ## 4. Build & Deployment Settings on Vercel

@@ -75,6 +75,13 @@ export async function getAdminSession(): Promise<Session | null> {
 export async function requireAdmin() {
   const session = await getAdminSession()
   if (!session) throw new Error('UNAUTHORIZED')
+  if (session.role === 'Program Administrator') throw new Error('FORBIDDEN')
+  return session
+}
+
+export async function requireProgramAdmin() {
+  const session = await getAdminSession()
+  if (!session) throw new Error('UNAUTHORIZED')
   return session
 }
 
