@@ -9,15 +9,27 @@ import {
   Sparkles,
   TrendingUp,
 } from 'lucide-react'
-import { AttendanceRecord, Student, HubSettingData, STANDARD_TRACKS } from './types'
+import { HubSettingData, STANDARD_TRACKS } from './types'
+
+type AnalyticsRecord = {
+  id: string
+  name: string
+  identifier: string
+  track?: string | null
+  checkInTime: string
+  date?: string | null
+  timestamp?: string | null
+}
+
+type AnalyticsStudent = { id: string; name: string; track?: string | null }
 
 interface AnalyticsViewProps {
-  records: AttendanceRecord[]
-  students: Student[]
+  records: AnalyticsRecord[]
+  students: AnalyticsStudent[]
   setting?: HubSettingData
 }
 
-function extractHourFromRecord(record: AttendanceRecord): number | null {
+function extractHourFromRecord(record: AnalyticsRecord): number | null {
   if (record.checkInTime) {
     const match = record.checkInTime.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i)
     if (match) {

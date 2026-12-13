@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isScheduledDay, scheduleLabel, trackGroup } from '@/lib/track-schedule'
+import { createAttendanceActionToken, verifyAttendanceActionToken } from '@/lib/attendance-token'
 
 const ROLE_VALUES = ['student', 'mentor'] as const
 
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
     const body = await request.json()
     const rawIdentifier = typeof body.identifier === 'string' ? body.identifier.trim() : ''
     const rawName = typeof body.name === 'string' ? body.name.trim() : ''
+    const participantId = typeof body.participantId === 'string' ? body.participantId.trim() : ''
     const role = body.role
     const latitude = typeof body.latitude === 'number' ? body.latitude : null
     const longitude = typeof body.longitude === 'number' ? body.longitude : null
@@ -92,7 +94,11 @@ export async function POST(request: Request) {
 
     const [participant, setting] = await Promise.all([
       role === 'student'
-        ? prisma.participant.findFirst({
+        ? participantId
+          ? prisma.participant.findFirst({
+              where: { id: participantId, role: 'student' },
+            })
+          : prisma.participant.findFirst({
             where: {
               role: 'student',
               OR: [
@@ -100,7 +106,7 @@ export async function POST(request: Request) {
                 { identifier: { equals: cleanSearchTerm, mode: 'insensitive' } },
               ],
             },
-          })
+            })
         : prisma.participant.findFirst({
             where: {
               role: 'mentor',
@@ -128,6 +134,7 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({
         id: existingAttendance.id,
+        actionToken: createAttendanceActionToken(existingAttendance.id),
         participantId: participant.id,
         name: participant.name,
         track: participant.track,
@@ -190,6 +197,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       id: attendance.id,
+      actionToken: createAttendanceActionToken(attendance.id),
       participantId: participant.id,
       name: participant.name,
       track: participant.track,
@@ -207,10 +215,16 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const body = await request.json()
-    const { attendanceId, taskLink, taskReason, action } = body
+    const { attendanceId, actionToken, taskLink, taskReason, action } = body
 
     if (!attendanceId || typeof attendanceId !== 'string') {
       return NextResponse.json({ error: 'Attendance ID is required.' }, { status: 400 })
+    }
+    if (!verifyAttendanceActionToken(attendanceId, actionToken)) {
+      return NextResponse.json({ error: 'Attendance action token is invalid.' }, { status: 403 })
+    }
+    if (action !== undefined && action !== 'checkout') {
+      return NextResponse.json({ error: 'Unsupported attendance action.' }, { status: 400 })
     }
 
     if (action === 'checkout') {
@@ -223,10 +237,14 @@ export async function PATCH(request: Request) {
 
     const cleanLink = typeof taskLink === 'string' ? taskLink.trim() : ''
     const cleanReason = typeof taskReason === 'string' ? taskReason.trim() : ''
+    if (!cleanLink && !cleanReason) {
+      return NextResponse.json({ error: 'A task link or summary is required.' }, { status: 400 })
+    }
 
     const noteParts: string[] = []
-    if (cleanLink) noteParts.push(`Task: ${cleanLink}`)
-    if (cleanReason) noteParts.push(`Reason: ${cleanReason}`)
+    if (cleanLink || cleanReason) noteParts.push('Task: submitted')
+    if (cleanLink) noteParts.push(`Link: ${cleanLink.slice(0, 1000)}`)
+    if (cleanReason) noteParts.push(`Reason: ${cleanReason.slice(0, 2000)}`)
 
     const updated = await prisma.attendance.update({
       where: { id: attendanceId },

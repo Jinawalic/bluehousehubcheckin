@@ -35,6 +35,7 @@ const DEFAULT_HUB_SETTINGS = {
 
 type Role = 'student' | 'mentor'
 type StudentRegistrationType = 'private' | 'intern'
+type StudentSuggestion = { id: string; name: string; track: string }
 
 interface RoleConfig {
   name: string
@@ -48,10 +49,10 @@ interface RoleConfig {
 const ROLE_CONFIGS: Record<Role, RoleConfig> = {
   student: {
     name: 'Student',
-    label: 'Full name or ID',
+    label: 'Student name',
     prefix: '',
-    placeholder: 'e.g. Adaeze Okafor or BHS-2026-0001',
-    hint: 'Enter your registered name or ID',
+    placeholder: 'Start typing your registered name',
+    hint: 'Select your name and track',
     example: 'Adaeze Okafor',
   },
   mentor: {
@@ -93,12 +94,53 @@ function formatHour(hour: number) {
 export function CheckInForm() {
   const [currentRole, setCurrentRole] = useState<Role>('student')
   const [identifier, setIdentifier] = useState('')
+  const [matchedStudent, setMatchedStudent] = useState<StudentSuggestion | null>(null)
+  const [studentSuggestions, setStudentSuggestions] = useState<StudentSuggestion[]>([])
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false)
+  const [suggestionError, setSuggestionError] = useState('')
   const [isCheckingIn, setIsCheckingIn] = useState(false)
   const [isWithinWindow, setIsWithinWindow] = useState(false)
   const [timeStatusText, setTimeStatusText] = useState('Loading check-in hours...')
   const [isAbsenceModalOpen, setIsAbsenceModalOpen] = useState(false)
   const [isMentorsModalOpen, setIsMentorsModalOpen] = useState(false)
   const [isRegistrationModalOpen, setIsRegistrationModalOpen] = useState(false)
+
+  useEffect(() => {
+    const query = identifier.trim()
+    if (currentRole !== 'student' || query.length < 2 || matchedStudent) {
+      setStudentSuggestions([])
+      setLoadingSuggestions(false)
+      setSuggestionError('')
+      return
+    }
+
+    const controller = new AbortController()
+    setStudentSuggestions([])
+    setSuggestionError('')
+    const timer = window.setTimeout(async () => {
+      setLoadingSuggestions(true)
+      try {
+        const response = await fetch(`/api/students/search?q=${encodeURIComponent(query)}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || 'Unable to load student suggestions.')
+        setStudentSuggestions(result.students as StudentSuggestion[])
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setSuggestionError(error instanceof Error ? error.message : 'Unable to load student suggestions.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoadingSuggestions(false)
+      }
+    }, 250)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [identifier, currentRole, matchedStudent])
 
   // Dynamic hub settings loaded from database
   const [hubSettings, setHubSettings] = useState(DEFAULT_HUB_SETTINGS)
@@ -169,12 +211,15 @@ export function CheckInForm() {
   const handleRoleChange = (newRole: Role) => {
     setCurrentRole(newRole)
     setIdentifier(newRole === 'mentor' ? 'BHS/' : '')
+    setMatchedStudent(null)
+    setStudentSuggestions([])
   }
 
   const handleIdentifierChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
     if (currentRole === 'student') {
       setIdentifier(val)
+      setMatchedStudent(null)
       return
     }
     const prefix = ROLE_CONFIGS[currentRole].prefix
@@ -204,6 +249,7 @@ export function CheckInForm() {
   const [isCheckedIn, setIsCheckedIn] = useState(false)
   const [checkedInStudent, setCheckedInStudent] = useState({
     attendanceId: '',
+    actionToken: '',
     name: 'Student',
     track: 'Web Development',
     checkInTime: '',
@@ -231,7 +277,12 @@ export function CheckInForm() {
     const prefix = ROLE_CONFIGS[currentRole].prefix
     const trimmed = identifier.trim()
 
-    if (!trimmed || (currentRole === 'mentor' && trimmed.toUpperCase() === prefix.toUpperCase())) {
+    if (currentRole === 'student' && !matchedStudent) {
+      toast.error('Select your registered name from the suggestions.')
+      return
+    }
+
+    if ((!trimmed && currentRole === 'mentor') || (currentRole === 'mentor' && trimmed.toUpperCase() === prefix.toUpperCase())) {
       toast.error(`Please enter your ${ROLE_CONFIGS[currentRole].label}.`, {
         description: `Format example: ${ROLE_CONFIGS[currentRole].example}`,
       })
@@ -253,8 +304,9 @@ export function CheckInForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          identifier: trimmed,
-          name: currentRole === 'student' ? trimmed : undefined,
+          identifier: currentRole === 'student' ? matchedStudent?.name : trimmed,
+          name: currentRole === 'student' ? matchedStudent?.name : undefined,
+          participantId: currentRole === 'student' ? matchedStudent?.id : undefined,
           role: currentRole,
           latitude: coordinates?.latitude,
           longitude: coordinates?.longitude,
@@ -278,6 +330,7 @@ export function CheckInForm() {
       // Students navigate to optional task submission screen
       setCheckedInStudent({
         attendanceId: result.id || '',
+        actionToken: result.actionToken || '',
         name: result.name,
         track: result.track || 'Hub Student',
         checkInTime: result.checkInTime || '',
@@ -293,6 +346,7 @@ export function CheckInForm() {
         })
       }
       setIdentifier('')
+      setMatchedStudent(null)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to submit check-in. Please try again.')
     } finally {
@@ -342,6 +396,7 @@ export function CheckInForm() {
     return (
       <StudentCheckInSuccess
         attendanceId={checkedInStudent.attendanceId}
+        actionToken={checkedInStudent.actionToken}
         studentName={checkedInStudent.name}
         studentTrack={checkedInStudent.track}
         checkInTime={checkedInStudent.checkInTime}
@@ -449,16 +504,21 @@ export function CheckInForm() {
           </div>
 
           {/* Role Switcher Tabs */}
-          <div className="flex items-center justify-between gap-2 mb-4 sm:mb-5">
+          <div className="mb-4 sm:mb-5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs sm:text-sm text-slate-600 font-medium">New student? Register here</p>
-            <button
-              type="button"
-              onClick={() => setIsRegistrationModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              Register student
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setIsRegistrationModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                Register student
+              </button>
+              <Link href="/program/register" className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-cyan-800 hover:bg-cyan-100 transition-colors">
+                One-year program
+              </Link>
+            </div>
           </div>
 
           <div
@@ -520,11 +580,58 @@ export function CheckInForm() {
                   onChange={handleIdentifierChange}
                   placeholder={currentConfig.placeholder}
                   autoCapitalize={currentRole === 'mentor' ? 'characters' : 'words'}
-                  autoComplete="off"
+                  autoComplete={currentRole === 'student' ? 'name' : 'off'}
+                  aria-autocomplete={currentRole === 'student' ? 'list' : undefined}
+                  aria-expanded={currentRole === 'student' && !matchedStudent && studentSuggestions.length > 0}
+                  aria-controls={currentRole === 'student' ? 'student-name-suggestions' : undefined}
                   spellCheck="false"
                   className="w-full rounded-2xl border border-[#D9E2EF] bg-white px-4 py-3 sm:py-3.5 text-slate-900 placeholder:text-slate-400 font-medium tracking-wide text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-blue-300 focus:border-blue-400 transition-all shadow-[inset_0_1px_2px_rgba(0,0,0,0.02)]"
                 />
+                {currentRole === 'student' && !matchedStudent && identifier.trim().length >= 2 && (
+                  <div
+                    id="student-name-suggestions"
+                    role="listbox"
+                    aria-label="Registered student suggestions"
+                    className="absolute left-0 right-0 top-full z-30 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                  >
+                    {loadingSuggestions ? (
+                      <p className="px-3 py-3 text-xs text-slate-500">Searching registered students…</p>
+                    ) : suggestionError ? (
+                      <p className="px-3 py-3 text-xs text-rose-600">{suggestionError}</p>
+                    ) : studentSuggestions.length ? (
+                      studentSuggestions.map((student) => (
+                        <button
+                          key={student.id}
+                          type="button"
+                          role="option"
+                          aria-selected="false"
+                          onClick={() => {
+                            setMatchedStudent(student)
+                            setIdentifier(student.name)
+                            setStudentSuggestions([])
+                            setSuggestionError('')
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-semibold text-slate-900">{student.name}</span>
+                            <span className="mt-0.5 block truncate text-xs text-slate-500">{student.track}</span>
+                          </span>
+                          <span className="shrink-0 rounded-full bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-800">Student</span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-3 py-3 text-xs text-slate-500">No active student matches. Check the name or contact the hub administrator.</p>
+                    )}
+                  </div>
+                )}
               </div>
+              {currentRole === 'student' && matchedStudent && (
+                <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-xs font-medium text-cyan-900">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Registered track: <strong>{matchedStudent.track}</strong></span>
+                </p>
+              )}
             </div>
 
             {/* Check-in Now Button with Gradient */}

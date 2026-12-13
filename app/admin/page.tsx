@@ -7,8 +7,13 @@ export default function AdminRootPage() {
   const router = useRouter()
 
   useEffect(() => {
-    fetch('/api/admin/session', { cache: 'no-store' }).then((response) => {
-      router.replace(response.ok ? '/admin/dashboard' : '/admin/login')
+    fetch('/api/admin/session', { cache: 'no-store' }).then(async (response) => {
+      if (!response.ok) {
+        router.replace('/admin/login')
+        return
+      }
+      const { user } = await response.json()
+      router.replace(user.role === 'Program Administrator' ? '/admin/program-dashboard' : '/admin/dashboard')
     })
   }, [router])
 

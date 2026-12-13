@@ -14,9 +14,11 @@ import {
   Phone,
   CheckCircle2,
   Users,
+  Eye,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Student, Role, AttendanceRecord } from './types'
+import { FridayCardPreview } from './friday-card-preview'
 
 interface StudentsViewProps {
   students: Student[]
@@ -35,6 +37,7 @@ export function StudentsView({
   const [roleFilter, setRoleFilter] = useState<'all' | Role>('all')
   const [trackFilter, setTrackFilter] = useState<string>('all')
   const [historyStudent, setHistoryStudent] = useState<Student | null>(null)
+  const [previewStudent, setPreviewStudent] = useState<Student | null>(null)
 
   // Extract unique tracks
   const uniqueTracks = useMemo(() => {
@@ -251,6 +254,7 @@ export function StudentsView({
                       {student.registeredAt}
                     </td>
                     <td className="py-3.5 px-4 text-right">
+                      {student.role === 'student' && <button type="button" onClick={() => { setHistoryStudent(null); setPreviewStudent(student) }} className="mr-2 inline-flex items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1 text-[11px] font-semibold text-cyan-800 hover:bg-cyan-100"><Eye className="h-3 w-3" />Preview card</button>}
                       {student.role === 'student' && <button type="button" onClick={() => setHistoryStudent(student)} className="mr-2 rounded-lg bg-purple-50 px-2 py-1 text-[11px] font-semibold text-purple-700 hover:bg-purple-100">History</button>}
                       <button
                         type="button"
@@ -282,6 +286,13 @@ export function StudentsView({
             </div>
           </div>
         </div>
+      )}
+      {previewStudent && (
+        <FridayCardPreview
+          participantId={previewStudent.id}
+          studentName={previewStudent.name}
+          onClose={() => setPreviewStudent(null)}
+        />
       )}
     </div>
   )

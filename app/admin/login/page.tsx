@@ -28,8 +28,11 @@ export default function AdminLoginPage() {
   const [isSendingReset, setIsSendingReset] = useState(false)
 
   useEffect(() => {
-    fetch('/api/admin/session', { cache: 'no-store' }).then((response) => {
-      if (response.ok) router.replace('/admin/dashboard')
+    fetch('/api/admin/session', { cache: 'no-store' }).then(async (response) => {
+      if (response.ok) {
+        const { user } = await response.json()
+        router.replace(user.role === 'Program Administrator' ? '/admin/program-dashboard' : '/admin/dashboard')
+      }
     })
   }, [router])
 
@@ -59,7 +62,7 @@ export default function AdminLoginPage() {
         toast.success('Authentication successful', {
           description: 'Welcome back to the Blue House Hub Command Center.',
         })
-        router.push('/admin/dashboard')
+        router.push(result.user?.role === 'Program Administrator' ? '/admin/program-dashboard' : '/admin/dashboard')
       } else {
         toast.error('Invalid credentials', {
           description: result.error || 'The email or password you entered is incorrect.',

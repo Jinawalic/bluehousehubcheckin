@@ -7,6 +7,9 @@ const roles = ['student', 'mentor']
 function unauthorized(error: unknown) {
   return error instanceof Error && error.message === 'UNAUTHORIZED'
 }
+function forbidden(error: unknown) {
+  return error instanceof Error && error.message === 'FORBIDDEN'
+}
 
 const DEFAULT_HUB_SETTING = {
   id: 'default',
@@ -21,11 +24,22 @@ const DEFAULT_HUB_SETTING = {
 export async function GET() {
   try {
     await requireAdmin()
-    const [participants, attendance, absences, setting] = await Promise.all([
-      prisma.participant.findMany({ where: { role: { in: roles } }, orderBy: { createdAt: 'desc' } }),
-      prisma.attendance.findMany({ where: { role: { in: roles } }, orderBy: { timestamp: 'desc' }, take: 500 }),
-      prisma.absenceRequest.findMany({ where: { role: { in: roles } }, orderBy: { createdAt: 'desc' }, take: 500 }),
+    const [participants, setting] = await Promise.all([
+      prisma.participant.findMany({ where: { role: { in: roles }, isProgramStudent: false }, orderBy: { createdAt: 'desc' } }),
       prisma.hubSetting.findUnique({ where: { id: 'default' } }),
+    ])
+    const participantIds = participants.map((participant) => participant.id)
+    const [attendance, absences] = await Promise.all([
+      prisma.attendance.findMany({
+        where: { role: { in: roles }, OR: [{ participantId: { in: participantIds } }, { participantId: null }] },
+        orderBy: { timestamp: 'desc' },
+        take: 500,
+      }),
+      prisma.absenceRequest.findMany({
+        where: { role: { in: roles }, OR: [{ participantId: { in: participantIds } }, { participantId: null }] },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+      }),
     ])
     return NextResponse.json({
       students: participants.map((p) => ({ ...p, registeredAt: p.createdAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) })),
@@ -43,6 +57,7 @@ export async function GET() {
     })
   } catch (error) {
     if (unauthorized(error)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (forbidden(error)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     console.error('Admin dashboard load failed', error)
     return NextResponse.json({ error: 'Unable to load dashboard data.' }, { status: 500 })
   }
@@ -101,6 +116,7 @@ export async function POST(request: Request) {
     return NextResponse.json(record, { status: 201 })
   } catch (error) {
     if (unauthorized(error)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (forbidden(error)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     console.error('Manual attendance failed', error)
     return NextResponse.json({ error: 'Unable to record attendance.' }, { status: 500 })
   }
@@ -157,6 +173,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Invalid update parameters.' }, { status: 400 })
   } catch (error) {
     if (unauthorized(error)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (forbidden(error)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     console.error('Dashboard PATCH failed', error)
     return NextResponse.json({ error: 'Unable to save changes.' }, { status: 500 })
   }
@@ -171,6 +188,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ ok: true })
   } catch (error) {
     if (unauthorized(error)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (forbidden(error)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     console.error('Delete attendance failed', error)
     return NextResponse.json({ error: 'Unable to delete attendance record.' }, { status: 500 })
   }

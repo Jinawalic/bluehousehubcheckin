@@ -1,13 +1,14 @@
 'use client'
 
 import { Clock3, CheckCircle2, ArrowLeft, Send, LogOut } from 'lucide-react'
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { WeeklyPerformanceCard } from './weekly-performance-card'
 import { HubScene } from './hub-scene'
 
 interface StudentCheckInSuccessProps {
   attendanceId?: string
+  actionToken?: string
   participantId?: string
   studentName?: string
   studentTrack?: string
@@ -28,6 +29,7 @@ function formatClock(ms: number) {
 
 export function StudentCheckInSuccess({
   attendanceId,
+  actionToken,
   participantId,
   studentName = 'Student',
   studentTrack = 'Web Development',
@@ -58,6 +60,7 @@ export function StudentCheckInSuccess({
   const progress = Math.min(100, (elapsedMs / SESSION_MS) * 100)
   const sessionComplete = remainingMs === 0
   const [isCheckingOut, setIsCheckingOut] = useState(false)
+  const autoCheckoutStarted = useRef(false)
 
   const handleCheckOut = async () => {
     if (!window.confirm('Check out for today? You will not be able to check in again today.')) return
@@ -67,7 +70,7 @@ export function StudentCheckInSuccess({
         const res = await fetch('/api/check-in', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ attendanceId, action: 'checkout' }),
+          body: JSON.stringify({ attendanceId, actionToken, action: 'checkout' }),
         })
         if (!res.ok) throw new Error()
       }
@@ -80,15 +83,31 @@ export function StudentCheckInSuccess({
     }
   }
 
-  // Auto check-out at 4pm Lagos time
+  // Persist the automatic checkout so it is reflected in the weekly score.
   const lagosHour = Number(
     new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', hour12: false }).format(now),
   ) % 24
   useEffect(() => {
-    if (lagosHour >= 16) {
-      toast.info('It is 4:00 PM, you have been automatically checked out.')
-      onBackToHome?.()
+    if (lagosHour < 16 || autoCheckoutStarted.current) return
+    autoCheckoutStarted.current = true
+    const autoCheckOut = async () => {
+      try {
+        if (attendanceId) {
+          const response = await fetch('/api/check-in', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ attendanceId, actionToken, action: 'checkout' }),
+          })
+          if (!response.ok) throw new Error('Unable to record automatic checkout.')
+        }
+        toast.info('It is 4:00 PM, you have been automatically checked out.')
+      } catch {
+        toast.error('Automatic checkout could not be recorded. Please contact the hub administrator.')
+      } finally {
+        onBackToHome?.()
+      }
     }
+    void autoCheckOut()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lagosHour >= 16])
 
@@ -106,15 +125,17 @@ export function StudentCheckInSuccess({
     setIsSubmitting(true)
     try {
       if (attendanceId) {
-        await fetch('/api/check-in', {
+        const response = await fetch('/api/check-in', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             attendanceId,
+            actionToken,
             taskLink: taskLink.trim(),
             taskReason: taskReason.trim(),
           }),
         })
+        if (!response.ok) throw new Error('Unable to save task submission.')
       }
       setIsSubmitted(true)
       setReportRefresh((n) => n + 1)
