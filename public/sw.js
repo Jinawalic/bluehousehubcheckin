@@ -1,5 +1,5 @@
-const CACHE_NAME = 'bluehouse-hub-v1'
-const OFFLINE_URL = '/offline'
+const CACHE_NAME = 'bluehouse-hub-v2'
+const OFFLINE_URL = '/offline.html'
 const APP_SHELL = [
   OFFLINE_URL,
   '/icons/icon-192.png',
